@@ -105,6 +105,7 @@
     <Compile Include="Gui\UIAnimationHelper.cs" />
     <Compile Include="Interfaces\ILimiter.cs" />
     <Compile Include="Interfaces\IIKModule.cs" />
+    <Compile Include="IK\NativeIKModule.cs" />
     <Compile Include="Interfaces\IPresetable.cs" />
     <Compile Include="Interfaces\IServo.cs" />
     <Compile Include="Interfaces\IServoGroup.cs" />
