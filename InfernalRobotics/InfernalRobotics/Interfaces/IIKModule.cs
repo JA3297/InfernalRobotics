@@ -1,3 +1,5 @@
+using UnityEngine;
+
 ﻿namespace InfernalRobotics_v3.Interfaces
 {
 	public interface IIKModule
@@ -21,5 +23,12 @@
 
 		void Action1(Interfaces.IServoGroup g);
 		void Action2(Interfaces.IServoGroup g);
+
+		void SetTargetPosition(Interfaces.IServoGroup g, Vector3 worldPosition);
+		void SetTargetRotation(Interfaces.IServoGroup g, Quaternion worldRotation);
+		void SetTargetTransform(Interfaces.IServoGroup g, Transform worldTarget);
+		Vector3 GetTargetPosition(Interfaces.IServoGroup g);
+		Quaternion GetTargetRotation(Interfaces.IServoGroup g);
+		void Solve(Interfaces.IServoGroup g);
 	}
 }

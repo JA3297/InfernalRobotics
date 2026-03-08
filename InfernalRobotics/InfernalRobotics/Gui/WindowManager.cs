@@ -71,6 +71,18 @@ namespace InfernalRobotics_v3.Gui
 		// servos
 		internal static Dictionary<IServoGroup, GameObject> _servoGroupUIControls;
 
+		private class IKCommandUI
+		{
+			public InputField x;
+			public InputField y;
+			public InputField z;
+			public InputField roll;
+			public InputField pitch;
+			public InputField yaw;
+		}
+
+		private static Dictionary<IServoGroup, IKCommandUI> _ikCommandUIByGroup;
+
 		internal class servoUIControl { public IServo servo; public IServoGroup group; public GameObject ui; };
 		internal class servoUIControlComparer : IEqualityComparer<servoUIControl>
 		{
@@ -147,6 +159,7 @@ namespace InfernalRobotics_v3.Gui
 			_instance = this;
 
 			_servoGroupUIControls = new Dictionary<IServoGroup, GameObject>();
+			_ikCommandUIByGroup = new Dictionary<IServoGroup, IKCommandUI>();
 			_servoUIControls = new HashSet<servoUIControl>(new servoUIControlComparer());
 		}
 
@@ -396,7 +409,7 @@ namespace InfernalRobotics_v3.Gui
 			ToggleFlightPresetMode(guiFlightPresetModeOn);
 		}
 
-// FEHLER; temp, später aufräumen
+// FEHLER; temp, spÃ¤ter aufrÃ¤umen
 private const ControlTypes MyLocks =
     ControlTypes.ALL_SHIP_CONTROLS | ControlTypes.EVA_INPUT
     | ControlTypes.ACTIONS_ALL     | ControlTypes.GROUPS_ALL
@@ -438,7 +451,7 @@ private const ControlTypes MyLocks =
 			groupSpeed.text = string.Format("{0:#0.##}", g.GroupSpeedFactor);
 			groupSpeed.onEndEdit.AddListener(v => { float parsedV; float.TryParse(v, out parsedV); g.GroupSpeedFactor = parsedV; });
 
-// FEHLER, neue Idee für Locking
+// FEHLER, neue Idee fÃ¼r Locking
 groupSpeed.onSelect.AddListener(v => { InputLockManager.SetControlLock(MyLocks, "IRControlLock"); });
 groupSpeed.onDeselect.AddListener(v => { InputLockManager.RemoveControlLock("IRControlLock"); });
 
@@ -520,33 +533,33 @@ groupSpeed.onDeselect.AddListener(v => { InputLockManager.RemoveControlLock("IRC
 			if(Controller._IKModule != null)
 				ikLimiterToggle.isOn = Controller._IKModule.GetLimiter(g.group);
 			ikLimiterToggle.onValueChanged.AddListener(v =>
-				{ Controller._IKModule.SetLimiter(g.group, v); });
+				{ if(Controller._IKModule != null) Controller._IKModule.SetLimiter(g.group, v); });
 
 			var ikDirectModeButton = hlg.GetChild("IKDirectModeButton");
 			var ikDirectModeToggle = ikDirectModeButton.GetComponent<Toggle>();
 			if(Controller._IKModule != null)
-				ikLimiterToggle.isOn = Controller._IKModule.GetDirectMode(g.group);
+				ikDirectModeToggle.isOn = Controller._IKModule.GetDirectMode(g.group);
 			ikDirectModeToggle.onValueChanged.AddListener(v =>
-				{ Controller._IKModule.SetDirectMode(g.group, v); });
+				{ if(Controller._IKModule != null) Controller._IKModule.SetDirectMode(g.group, v); });
 
 			var ikRelaxButton = hlg.GetChild("IKRelaxButton").GetComponent<Button>();
-			ikRelaxButton.onClick.AddListener(() => { Controller._IKModule.Relax(g.group, 50); });
+			ikRelaxButton.onClick.AddListener(() => { if(Controller._IKModule != null) Controller._IKModule.Relax(g.group, 50); });
 
 			var ikEndEffectorButton = hlg.GetChild("IKEndEffectorButton").GetComponent<Button>();
-			ikEndEffectorButton.onClick.AddListener(() => { Controller._IKModule.SelectEndEffector(g.group); });
+			ikEndEffectorButton.onClick.AddListener(() => { if(Controller._IKModule != null) Controller._IKModule.SelectEndEffector(g.group); });
 
 			var ikPositionVisibleButton = hlg.GetChild("IKPositionVisibleButton");
 			var ikPositionVisibleToggle = ikPositionVisibleButton.GetComponent<Toggle>();
 			if(Controller._IKModule != null)
 				ikPositionVisibleToggle.isOn = Controller._IKModule.GetShowPosition(g.group);
 			ikPositionVisibleToggle.onValueChanged.AddListener(v =>
-				{ Controller._IKModule.SetShowPosition(g.group, v); });
+				{ if(Controller._IKModule != null) Controller._IKModule.SetShowPosition(g.group, v); });
 
 			var ikAction1Button = hlg.GetChild("IKAction1Button").GetComponent<Button>();
-			ikAction1Button.onClick.AddListener(() => { Controller._IKModule.Action1(g.group); });
+			ikAction1Button.onClick.AddListener(() => { if(Controller._IKModule != null) Controller._IKModule.Action1(g.group); });
 
 			var ikAction2Button = hlg.GetChild("IKAction2Button").GetComponent<Button>();
-			ikAction2Button.onClick.AddListener(() => { Controller._IKModule.Action2(g.group); });
+			ikAction2Button.onClick.AddListener(() => { if(Controller._IKModule != null) Controller._IKModule.Action2(g.group); });
 
 			var ikModeToggleButton = hlg.GetChild("IKModeToggleButton");
 			var ikModeToggleToggle = ikModeToggleButton.GetComponent<Toggle>();
@@ -556,7 +569,7 @@ groupSpeed.onDeselect.AddListener(v => { InputLockManager.RemoveControlLock("IRC
 				{
 					if(v)
 					{
-						if(Controller._IKModule.SelectActiveGroup(g.group))
+						if((Controller._IKModule != null) && Controller._IKModule.SelectActiveGroup(g.group))
 						{
 							ToggleIKMode(g.group, true);
 							Controller._IKServoGroup = g.group;
@@ -567,12 +580,14 @@ groupSpeed.onDeselect.AddListener(v => { InputLockManager.RemoveControlLock("IRC
 					}
 					else
 					{
-						Controller._IKModule.SelectActiveGroup(null);
+						if(Controller._IKModule != null) Controller._IKModule.SelectActiveGroup(null);
 						ToggleIKMode(g.group, false);
 						Controller._IKServoGroup = null;
 						UpdateIKButtons();
 					}
 				});
+
+			CreateIKCommandPanel(g, newServoGroupLine.transform);
 
 			// now list servos
 			for(int j = 0; j < g.Servos.Count; j++)
@@ -589,6 +604,95 @@ groupSpeed.onDeselect.AddListener(v => { InputLockManager.RemoveControlLock("IRC
 
 				_servoUIControls.Add(new servoUIControl { servo = Controller.Instance.GetInterceptor(s), group = g, ui = newServoLine });
 			}
+		}
+
+		private void CreateIKCommandPanel(IServoGroup g, Transform groupRoot)
+		{
+			if(_ikCommandUIByGroup.ContainsKey(g))
+				return;
+
+			var panel = new GameObject("IKCommandPanel", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+			panel.transform.SetParent(groupRoot, false);
+			var layout = panel.GetComponent<HorizontalLayoutGroup>();
+			layout.spacing = 4f;
+			layout.childForceExpandHeight = false;
+			layout.childForceExpandWidth = false;
+
+			var ui = new IKCommandUI
+			{
+				x = CreateNumericField(panel.transform, "X"),
+				y = CreateNumericField(panel.transform, "Y"),
+				z = CreateNumericField(panel.transform, "Z"),
+				roll = CreateNumericField(panel.transform, "R"),
+				pitch = CreateNumericField(panel.transform, "P"),
+				yaw = CreateNumericField(panel.transform, "Yw")
+			};
+
+			var applyButtonObj = new GameObject("IKApplyButton", typeof(RectTransform), typeof(Image), typeof(Button));
+			applyButtonObj.transform.SetParent(panel.transform, false);
+			var applyButton = applyButtonObj.GetComponent<Button>();
+			var applyText = CreateText(applyButtonObj.transform, "Apply");
+			applyText.alignment = TextAnchor.MiddleCenter;
+			applyButton.onClick.AddListener(() => ApplyIKPoseCommand(g));
+
+			_ikCommandUIByGroup[g] = ui;
+			panel.SetActive(false);
+		}
+
+		private static InputField CreateNumericField(Transform parent, string placeholder)
+		{
+			var root = new GameObject("IK" + placeholder + "Input", typeof(RectTransform), typeof(Image), typeof(InputField));
+			root.transform.SetParent(parent, false);
+			var input = root.GetComponent<InputField>();
+			input.text = "0";
+			input.contentType = InputField.ContentType.DecimalNumber;
+			var text = CreateText(root.transform, "0");
+			text.alignment = TextAnchor.MiddleLeft;
+			input.textComponent = text;
+			var place = CreateText(root.transform, placeholder);
+			place.fontStyle = FontStyle.Italic;
+			place.color = new Color(1f, 1f, 1f, 0.5f);
+			place.alignment = TextAnchor.MiddleLeft;
+			input.placeholder = place;
+			return input;
+		}
+
+		private static Text CreateText(Transform parent, string value)
+		{
+			var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
+			go.transform.SetParent(parent, false);
+			var text = go.GetComponent<Text>();
+			text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+			text.fontSize = 12;
+			text.text = value;
+			text.color = Color.white;
+			var rt = go.GetComponent<RectTransform>();
+			rt.anchorMin = Vector2.zero;
+			rt.anchorMax = Vector2.one;
+			rt.offsetMin = new Vector2(4f, 0f);
+			rt.offsetMax = new Vector2(-4f, 0f);
+			return text;
+		}
+
+		private void ApplyIKPoseCommand(IServoGroup g)
+		{
+			if((Controller._IKModule == null) || !_ikCommandUIByGroup.ContainsKey(g))
+				return;
+
+			var ui = _ikCommandUIByGroup[g];
+			float x, y, z, roll, pitch, yaw;
+			if(!float.TryParse(ui.x.text, out x)) x = 0f;
+			if(!float.TryParse(ui.y.text, out y)) y = 0f;
+			if(!float.TryParse(ui.z.text, out z)) z = 0f;
+			if(!float.TryParse(ui.roll.text, out roll)) roll = 0f;
+			if(!float.TryParse(ui.pitch.text, out pitch)) pitch = 0f;
+			if(!float.TryParse(ui.yaw.text, out yaw)) yaw = 0f;
+
+			var targetPos = new Vector3(x, y, z);
+			var targetRot = Quaternion.Euler(pitch, yaw, roll);
+			Controller._IKModule.SetTargetPosition(g, targetPos);
+			Controller._IKModule.SetTargetRotation(g, targetRot);
+			Controller._IKModule.Solve(g);
 		}
 
 		public void UpdateIKButtons()
@@ -635,6 +739,10 @@ groupSpeed.onDeselect.AddListener(v => { InputLockManager.RemoveControlLock("IRC
 			hlg.GetChild("IKPositionVisibleButton").SetActive(active);
 			hlg.GetChild("IKAction1Button").SetActive(active);
 			hlg.GetChild("IKAction2Button").SetActive(active);
+
+			var panel = _servoGroupUIControls[g.group].transform.Find("IKCommandPanel");
+			if(panel != null)
+				panel.gameObject.SetActive(active);
 		}
 
 		private void InitFlightServoControls(GameObject newServoLine, IServoGroup g, IServo s)
